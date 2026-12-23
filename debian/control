@@ -1,0 +1,31 @@
+Source: gdrive-manager
+Section: utils
+Priority: optional
+Maintainer: Mehdi Bashirpour <mehdibashirpour@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-python,
+ python3,
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/mehdibashirpour/gdrive-manager
+Vcs-Browser: https://github.com/mehdibashirpour/gdrive-manager
+Vcs-Git: https://github.com/mehdibashirpour/gdrive-manager.git
+
+Package: gdrive-manager
+Architecture: all
+Depends:
+ ${misc:Depends},
+ ${python3:Depends},
+ fuse3,
+ gir1.2-adw-1,
+ gir1.2-gtk-4.0,
+ python3-gi,
+ rclone,
+Description: Native GTK4 & libadwaita Google Drive manager for Ubuntu Files
+ Connect and manage multiple Google Drive accounts directly in GNOME / Ubuntu
+ Files using rclone and systemd user mounts.
+ .
+ Features include one-click browser OAuth onboarding, per-account VFS caching
+ and mount folder management, automatic mounting on login, live storage quota
+ bars, and built-in journalctl mount log inspection.

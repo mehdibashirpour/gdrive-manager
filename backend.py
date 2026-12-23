@@ -101,6 +101,12 @@ def find_fusermount_bin() -> Optional[str]:
     return shutil.which("fusermount3") or shutil.which("fusermount")
 
 
+def is_distro_managed() -> bool:
+    """Return True when installed via a Debian/Ubuntu official distro package."""
+    marker = Path(__file__).resolve().parent / ".distro-managed"
+    return marker.is_file() or os.environ.get("GDRIVE_MANAGER_DISTRO_MANAGED") == "1"
+
+
 def detect_rclone_arch() -> str:
     machine = platform.machine().lower()
     if machine in ("x86_64", "amd64"):

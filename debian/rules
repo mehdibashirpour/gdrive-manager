@@ -1,0 +1,36 @@
+#!/usr/bin/make -f
+
+export PYBUILD_DISABLE=configure build test install
+
+APP_ID = io.github.mehdibashirpour.GDriveManager
+PKG_DIR = $(CURDIR)/debian/gdrive-manager
+
+%:
+	dh $@ --with python3
+
+override_dh_auto_test:
+	python3 -m unittest discover -s . -v
+
+override_dh_auto_install:
+	install -d $(PKG_DIR)/usr/lib/gdrive-manager/assets
+	install -d $(PKG_DIR)/usr/share/applications
+	install -d $(PKG_DIR)/usr/share/icons/hicolor/scalable/apps
+
+	install -m 0755 app.py $(PKG_DIR)/usr/lib/gdrive-manager/app.py
+	install -m 0644 backend.py $(PKG_DIR)/usr/lib/gdrive-manager/backend.py
+	install -m 0644 ui.py $(PKG_DIR)/usr/lib/gdrive-manager/ui.py
+	install -m 0644 icon.svg $(PKG_DIR)/usr/lib/gdrive-manager/icon.svg
+	touch $(PKG_DIR)/usr/lib/gdrive-manager/.distro-managed
+
+	install -m 0644 icon.svg $(PKG_DIR)/usr/share/icons/hicolor/scalable/apps/$(APP_ID).svg
+	for size in 48 64 128 256; do \
+		install -d $(PKG_DIR)/usr/share/icons/hicolor/$${size}x$${size}/apps; \
+		install -m 0644 assets/icon-$${size}.png $(PKG_DIR)/usr/lib/gdrive-manager/assets/icon-$${size}.png; \
+		install -m 0644 assets/icon-$${size}.png $(PKG_DIR)/usr/share/icons/hicolor/$${size}x$${size}/apps/$(APP_ID).png; \
+	done
+
+	sed \
+		-e 's|@EXEC_PATH@|/usr/bin/gdrive-manager|g' \
+		-e 's|@ICON_NAME@|$(APP_ID)|g' \
+		gdrive-manager.desktop.in > $(PKG_DIR)/usr/share/applications/$(APP_ID).desktop
+	chmod 0644 $(PKG_DIR)/usr/share/applications/$(APP_ID).desktop

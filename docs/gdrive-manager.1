@@ -1,0 +1,38 @@
+.TH GDRIVE-MANAGER 1 "December 2026" "Google Drive Manager 1.2.0" "User Commands"
+.SH NAME
+gdrive-manager \- native GTK4 & libadwaita Google Drive manager for Ubuntu Files
+.SH SYNOPSIS
+.B gdrive-manager
+[\fIOPTIONS\fR]
+.SH DESCRIPTION
+.B gdrive-manager
+is a desktop application built with GTK4 and libadwaita that lets you connect
+and manage one or more Google Drive accounts directly in GNOME / Ubuntu Files
+using \fBrclone\fR(1) and \fBsystemd\fR(1) user mount services.
+.PP
+Each account is configured as a standard \fBrclone\fR remote and mounted via
+FUSE (\fBfusermount3\fR) with VFS caching and background directory pre-warming
+so Google Drive folders appear natively in Ubuntu Files with automatic mounting
+at login.
+.SH OPTIONS
+.TP
+.BR \-v ", " \-\-version
+Print the application name and version number and exit.
+.SH FILES
+.TP
+.I ~/.config/rclone/rclone.conf
+Standard \fBrclone\fR configuration storing Google Drive remotes.
+.TP
+.I ~/.config/systemd/user/rclone-*.service
+Per-account \fBsystemd\fR user service units managing automatic mounts.
+.TP
+.I ~/.config/gdrive-manager/settings.json
+Application preferences and default mount options.
+.SH SEE ALSO
+.BR rclone (1),
+.BR systemctl (1),
+.BR journalctl (1)
+.SH AUTHOR
+Mehdi Bashirpour <mehdibashirpour@users.noreply.github.com>
+.SH LICENSE
+Released under the MIT License.

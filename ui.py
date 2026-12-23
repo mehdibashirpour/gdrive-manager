@@ -29,6 +29,7 @@ from backend import (  # noqa: E402
     QuotaInfo,
     default_mount_path_for,
     format_bytes,
+    is_distro_managed,
     mount_path_for_display_name,
     slugify_remote,
 )
@@ -1125,7 +1126,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Right header buttons: Primary menu + Add Account
         menu = Gio.Menu()
-        menu.append("Install / Update rclone", "app.install-rclone")
+        if not is_distro_managed():
+            menu.append("Install / Update rclone", "app.install-rclone")
         menu.append("Open rclone Config Folder", "app.open-config")
         menu.append("About Google Drive Manager", "app.about")
         menu.append("Quit", "app.quit")
@@ -1353,6 +1355,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.update_rclone_btn = Gtk.Button(label="Update")
         self.update_rclone_btn.set_valign(Gtk.Align.CENTER)
         self.update_rclone_btn.connect("clicked", lambda _b: self.install_rclone_async())
+        self.update_rclone_btn.set_visible(not is_distro_managed())
         self.rclone_row.add_suffix(self.update_rclone_btn)
         engine_group.add(self.rclone_row)
 
@@ -1592,8 +1595,12 @@ class MainWindow(Adw.ApplicationWindow):
         self.add_btn.set_sensitive(rclone_ok and fuse_ok)
 
         if not rclone_ok:
-            self.dep_banner.set_title("rclone is not installed yet — required to connect Google Drive.")
-            self.dep_banner.set_button_label("Install rclone")
+            if is_distro_managed():
+                self.dep_banner.set_title("rclone is missing — install via: sudo apt install rclone")
+                self.dep_banner.set_button_label("")
+            else:
+                self.dep_banner.set_title("rclone is not installed yet — required to connect Google Drive.")
+                self.dep_banner.set_button_label("Install rclone")
             self.dep_banner.set_revealed(True)
         elif not fuse_ok:
             self.dep_banner.set_title("FUSE (fusermount3) is missing — install via: sudo apt install fuse3")

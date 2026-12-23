@@ -21,7 +21,26 @@ jobs:
         run: python3 -m py_compile app.py backend.py ui.py test_backend.py
 
       - name: Shell script check
-        run: bash -n install.sh && bash -n uninstall.sh
+        run: bash -n install.sh uninstall.sh packaging/build-deb.sh packaging/build-apt-repo.sh
 
       - name: Run unit tests
         run: python3 -m unittest discover -s . -v
+
+  debian-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Debian build & lintian tools
+        run: sudo apt-get update && sudo apt-get install -y debhelper dh-python dpkg-dev lintian python3
+
+      - name: Build binary package from debian/ source packaging
+        run: |
+          chmod +x debian/rules
+          dpkg-buildpackage -us -uc -b
+
+      - name: Inspect built package & run lintian
+        run: |
+          dpkg-deb --info ../gdrive-manager_*_all.deb
+          dpkg-deb --contents ../gdrive-manager_*_all.deb
+          lintian --info --display-info --fail-on error ../gdrive-manager_*_all.deb

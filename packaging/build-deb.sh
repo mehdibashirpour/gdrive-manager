@@ -47,8 +47,13 @@ sed \
   "$ROOT_DIR/gdrive-manager.desktop.in" > "$PKG_ROOT/usr/share/applications/${APP_ID}.desktop"
 chmod 0644 "$PKG_ROOT/usr/share/applications/${APP_ID}.desktop"
 
-# Copyright / license doc
+# Copyright / license doc & man page
 install -m 0644 "$ROOT_DIR/LICENSE" "$PKG_ROOT/usr/share/doc/$PKG_NAME/copyright"
+if [[ -f "$ROOT_DIR/docs/gdrive-manager.1" ]]; then
+  mkdir -p "$PKG_ROOT/usr/share/man/man1"
+  gzip -9c "$ROOT_DIR/docs/gdrive-manager.1" > "$PKG_ROOT/usr/share/man/man1/gdrive-manager.1.gz"
+  chmod 0644 "$PKG_ROOT/usr/share/man/man1/gdrive-manager.1.gz"
+fi
 
 INSTALLED_SIZE="$(du -sk "$PKG_ROOT/usr" | awk '{print $1}')"
 
