@@ -4,17 +4,20 @@ set -euo pipefail
 # Build a signed APT repository directory suitable for GitHub Pages.
 # Usage: build-apt-repo.sh <deb_file> <output_site_dir> <gpg_key_id> [gpg_passphrase]
 
-DEB_FILE="${1:?Missing .deb file path}"
+DEB_FILE="$(realpath "${1:?Missing .deb file path}")"
 SITE_DIR="${2:?Missing output site directory}"
 GPG_KEY_ID="${3:?Missing GPG key ID}"
 GPG_PASSPHRASE="${4:-}"
+
+rm -rf "$SITE_DIR"
+mkdir -p "$SITE_DIR"
+SITE_DIR="$(cd "$SITE_DIR" && pwd)"
 
 REPO_URL="https://mehdibashirpour.github.io/gdrive-manager"
 GITHUB_URL="https://github.com/mehdibashirpour/gdrive-manager"
 POOL_DIR="$SITE_DIR/pool/main/g/gdrive-manager"
 DIST_DIR="$SITE_DIR/dists/stable"
 
-rm -rf "$SITE_DIR"
 mkdir -p \
   "$POOL_DIR" \
   "$DIST_DIR/main/binary-all" \
