@@ -20,7 +20,7 @@ from typing import Callable, Optional
 
 APP_ID = "io.github.mahdibashirpour.GDriveManager"
 APP_NAME = "Google Drive Manager"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 REPO_URL = "https://github.com/mahdibashirpour/gdrive-manager"
 ISSUES_URL = f"{REPO_URL}/issues"
 
@@ -127,16 +127,41 @@ def slugify_remote(name: str, existing: set[str] | None = None) -> str:
     return candidate
 
 
-def default_mount_path_for(display_name: str, remote_name: str) -> str:
-    """Compute a clean default mount folder inside $HOME."""
-    if remote_name == "gdrive":
-        return str(HOME / "GoogleDrive")
-    safe_folder = re.sub(r"[/\\:*?\"<>|]+", "-", display_name.strip()).strip(" .")
-    if not safe_folder:
-        safe_folder = remote_name
-    if not safe_folder.lower().startswith("google"):
-        safe_folder = f"GoogleDrive-{safe_folder}"
-    return str(HOME / safe_folder)
+def sanitize_folder_name(display_name: str, fallback: str = "GoogleDrive") -> str:
+    """Turn a display name into a clean folder name for the Ubuntu Files sidebar."""
+    cleaned = re.sub(r"[/\\:*?\"<>|]+", "-", display_name.strip()).strip(" .")
+    return cleaned or fallback
+
+
+def mount_path_for_display_name(
+    display_name: str,
+    base_dir: Path = HOME,
+    fallback: str = "GoogleDrive",
+    current_mount_path: Optional[str] = None,
+) -> str:
+    """Compute a mount folder named after display_name so Ubuntu Files shows that exact label.
+
+    If a non-empty local directory already exists at that path (and isn't this account's
+    current mount), falls back to '<Display Name> (Google Drive)' to avoid shadowing local files.
+    """
+    safe_name = sanitize_folder_name(display_name, fallback=fallback)
+    candidate = base_dir / safe_name
+    current_resolved = Path(current_mount_path).resolve() if current_mount_path else None
+
+    if candidate.exists() and (current_resolved is None or candidate.resolve() != current_resolved):
+        is_non_empty = candidate.is_dir() and any(candidate.iterdir())
+        if not candidate.is_dir() or is_non_empty or os.path.ismount(candidate):
+            candidate = base_dir / f"{safe_name} (Google Drive)"
+    return str(candidate)
+
+
+def default_mount_path_for(display_name: str, remote_name: str, base_dir: Path = HOME) -> str:
+    """Compute a clean default mount folder inside base_dir."""
+    return mount_path_for_display_name(
+        display_name=display_name,
+        base_dir=base_dir,
+        fallback=remote_name or "GoogleDrive",
+    )
 
 
 def format_bytes(num_bytes: int | float | None) -> str:
@@ -619,6 +644,12 @@ class GDriveBackend:
                 self._systemctl("stop", cfg.service_name)
             if self.has_bookmark(old_mount_path):
                 self.set_bookmark(old_mount_path, cfg.display_name, False)
+            old_mp = Path(old_mount_path)
+            if old_mp.is_dir() and not os.path.ismount(old_mp):
+                try:
+                    old_mp.rmdir()
+                except OSError:
+                    pass
 
         Path(cfg.mount_path).mkdir(parents=True, exist_ok=True)
         self.systemd_dir.mkdir(parents=True, exist_ok=True)

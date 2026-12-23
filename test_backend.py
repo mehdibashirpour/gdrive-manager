@@ -13,6 +13,7 @@ from backend import (
     QuotaInfo,
     default_mount_path_for,
     format_bytes,
+    mount_path_for_display_name,
     slugify_remote,
     verify_sha256,
 )
@@ -40,8 +41,22 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(slugify_remote("!!!"), "gdrive-account")
 
     def test_default_mount_path(self) -> None:
-        self.assertTrue(default_mount_path_for("Google Drive", "gdrive").endswith("/GoogleDrive"))
-        self.assertTrue(default_mount_path_for("Work", "gdrive-work").endswith("/GoogleDrive-Work"))
+        self.assertEqual(
+            default_mount_path_for("Personal", "gdrive", base_dir=self.root),
+            str(self.root / "Personal"),
+        )
+        self.assertEqual(
+            default_mount_path_for("Work", "gdrive-work", base_dir=self.root),
+            str(self.root / "Work"),
+        )
+        # Non-empty local directory should not be shadowed
+        existing = self.root / "Documents"
+        existing.mkdir()
+        (existing / "note.txt").write_text("keep", encoding="utf-8")
+        self.assertEqual(
+            mount_path_for_display_name("Documents", base_dir=self.root),
+            str(self.root / "Documents (Google Drive)"),
+        )
 
     def test_format_bytes(self) -> None:
         self.assertEqual(format_bytes(0), "0 B")

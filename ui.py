@@ -29,6 +29,7 @@ from backend import (  # noqa: E402
     QuotaInfo,
     default_mount_path_for,
     format_bytes,
+    mount_path_for_display_name,
     slugify_remote,
 )
 
@@ -353,8 +354,7 @@ class AddAccountDialog(Adw.Dialog):
 
     def _compute_mount_path(self, display_name: str, remote_name: str) -> str:
         base_dir = Path(os.path.expanduser(self._prefs.get("default_mount_base", str(HOME))))
-        default_full = Path(default_mount_path_for(display_name, remote_name))
-        return str(base_dir / default_full.name)
+        return default_mount_path_for(display_name, remote_name, base_dir=base_dir)
 
     def _build_form_page(self) -> Gtk.Widget:
         page = Adw.PreferencesPage()
@@ -646,17 +646,25 @@ class AccountSettingsDialog(Adw.Dialog):
         page = Adw.PreferencesPage()
 
         # General
+        self._mount_manually_edited = False
+        self._mount_base_dir = Path(cfg.mount_path).parent
+
         general_group = Adw.PreferencesGroup(
             title="General",
-            description=f"Remote: {cfg.remote_name}  •  Service: {cfg.service_name}",
+            description=(
+                f"Remote: {cfg.remote_name}  •  Service: {cfg.service_name}\n"
+                "Ubuntu Files names mounted drives after the mount folder—changing Display Name updates it automatically."
+            ),
         )
 
         self.display_name_row = Adw.EntryRow(title="Display Name")
         self.display_name_row.set_text(cfg.display_name)
+        self.display_name_row.connect("changed", self._on_display_name_changed)
         general_group.add(self.display_name_row)
 
         self.mount_path_row = Adw.EntryRow(title="Mount Folder")
         self.mount_path_row.set_text(cfg.mount_path)
+        self.mount_path_row.connect("changed", self._on_mount_path_changed)
         browse_btn = Gtk.Button(icon_name="folder-open-symbolic")
         browse_btn.set_valign(Gtk.Align.CENTER)
         browse_btn.add_css_class("flat")
@@ -767,6 +775,25 @@ class AccountSettingsDialog(Adw.Dialog):
             self.status_banner.set_revealed(True)
         else:
             self.status_banner.set_revealed(False)
+
+    def _on_display_name_changed(self, _row: Adw.EntryRow) -> None:
+        if self._mount_manually_edited:
+            return
+        new_name = self.display_name_row.get_text().strip()
+        if not new_name:
+            return
+        new_mount = mount_path_for_display_name(
+            display_name=new_name,
+            base_dir=self._mount_base_dir,
+            fallback=self.cfg.remote_name,
+            current_mount_path=self.cfg.mount_path,
+        )
+        self.mount_path_row.handler_block_by_func(self._on_mount_path_changed)
+        self.mount_path_row.set_text(new_mount)
+        self.mount_path_row.handler_unblock_by_func(self._on_mount_path_changed)
+
+    def _on_mount_path_changed(self, _row: Adw.EntryRow) -> None:
+        self._mount_manually_edited = True
 
     def _on_browse_folder(self, _btn: Gtk.Button) -> None:
         dialog = Gtk.FileDialog(title="Select Mount Folder")
