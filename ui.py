@@ -28,19 +28,73 @@ from backend import (  # noqa: E402
     GDriveBackend,
     QuotaInfo,
     default_mount_path_for,
+    format_bytes,
     slugify_remote,
 )
 
+APP_DIR = Path(__file__).resolve().parent
+
 APP_CSS = """
+.kpi-card {
+    background-color: @card_bg_color;
+    border-radius: 14px;
+    padding: 14px 16px;
+    border: 1px solid alpha(currentColor, 0.08);
+}
+
+.kpi-icon-box {
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 10px;
+}
+
+.kpi-green {
+    background-color: alpha(#2ec27e, 0.16);
+    color: #2ec27e;
+}
+
+.kpi-blue {
+    background-color: alpha(#3584e4, 0.16);
+    color: #3584e4;
+}
+
+.kpi-purple {
+    background-color: alpha(#9141ac, 0.16);
+    color: #c061cb;
+}
+
+.kpi-value {
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.68;
+}
+
+.drive-card {
+    background-color: @card_bg_color;
+    border-radius: 14px;
+    border: 1px solid alpha(currentColor, 0.08);
+    padding: 14px 16px;
+    transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.drive-card:hover {
+    border-color: alpha(@accent_bg_color, 0.42);
+}
+
 .account-icon-box {
-    min-width: 40px;
-    min-height: 40px;
-    border-radius: 12px;
-    background-color: alpha(currentColor, 0.08);
+    min-width: 46px;
+    min-height: 46px;
+    border-radius: 13px;
+    background-color: alpha(currentColor, 0.07);
 }
 
 .account-icon-mounted {
-    background-color: alpha(#2ec27e, 0.16);
+    background-color: alpha(#2ec27e, 0.15);
     color: #2ec27e;
 }
 
@@ -90,14 +144,25 @@ APP_CSS = """
     color: @accent_color;
 }
 
+.remote-pill {
+    font-size: 10px;
+    font-family: monospace;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background-color: alpha(currentColor, 0.07);
+    opacity: 0.78;
+}
+
 .quota-bar trough {
-    min-height: 5px;
+    min-height: 6px;
     border-radius: 999px;
+    background-color: alpha(currentColor, 0.10);
 }
 
 .quota-bar progress {
-    min-height: 5px;
+    min-height: 6px;
     border-radius: 999px;
+    background-color: #3584e4;
 }
 
 .quota-warn progress {
@@ -115,19 +180,68 @@ APP_CSS = """
 .path-label {
     font-size: 12px;
 }
+
+.log-view-frame {
+    border-radius: 12px;
+    border: 1px solid alpha(currentColor, 0.10);
+    background-color: @view_bg_color;
+}
+
+.section-title {
+    font-size: 15px;
+    font-weight: 700;
+}
 """
 
 
-def install_css() -> None:
+def find_app_icon_path() -> Optional[Path]:
+    """Locate the custom app icon (PNG or SVG) from local repo or installed dir."""
+    candidates = [
+        APP_DIR / "assets" / "icon-256.png",
+        APP_DIR / "icon.svg",
+        HOME / ".local" / "share" / "icons" / "hicolor" / "256x256" / "apps" / f"{APP_ID}.png",
+        HOME / ".local" / "share" / "icons" / "hicolor" / "scalable" / "apps" / f"{APP_ID}.svg",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
+def make_app_icon_image(size: int) -> Gtk.Image:
+    """Create a Gtk.Image displaying our custom Google Drive Manager icon."""
+    icon_path = find_app_icon_path()
+    if icon_path is not None:
+        try:
+            texture = Gdk.Texture.new_from_filename(str(icon_path))
+            img = Gtk.Image.new_from_paintable(texture)
+            img.set_pixel_size(size)
+            return img
+        except Exception:
+            pass
+    img = Gtk.Image.new_from_icon_name(APP_ID)
+    img.set_pixel_size(size)
+    return img
+
+
+def setup_theme_and_css() -> None:
+    display = Gdk.Display.get_default()
+    if not display:
+        return
+
     provider = Gtk.CssProvider()
     provider.load_from_data(APP_CSS.encode("utf-8"))
-    display = Gdk.Display.get_default()
-    if display:
-        Gtk.StyleContext.add_provider_for_display(
-            display,
-            provider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
-        )
+    Gtk.StyleContext.add_provider_for_display(
+        display,
+        provider,
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+    )
+
+    icon_theme = Gtk.IconTheme.get_for_display(display)
+    local_icons = HOME / ".local" / "share" / "icons"
+    if local_icons.is_dir():
+        icon_theme.add_search_path(str(local_icons))
+    Gtk.Window.set_default_icon_name(APP_ID)
 
 
 def short_path(path: str) -> str:
@@ -141,6 +255,12 @@ def short_path(path: str) -> str:
 
 def open_in_files(path: str) -> None:
     subprocess.Popen(["xdg-open", path], start_new_session=True)
+
+
+def copy_to_clipboard(text: str) -> None:
+    display = Gdk.Display.get_default()
+    if display:
+        display.get_clipboard().set(text)
 
 
 def run_async(
@@ -194,10 +314,8 @@ class LogsDialog(Adw.Dialog):
         self.set_child(toolbar)
 
     def _on_copy(self, btn: Gtk.Button) -> None:
-        display = Gdk.Display.get_default()
-        if display:
-            display.get_clipboard().set(self._logs_text)
-            btn.set_label("Copied")
+        copy_to_clipboard(self._logs_text)
+        btn.set_label("Copied")
 
 
 class AddAccountDialog(Adw.Dialog):
@@ -210,6 +328,7 @@ class AddAccountDialog(Adw.Dialog):
         self.backend = backend
         self.on_added = on_added
         self._existing_remotes = backend.list_all_remote_names()
+        self._prefs = backend.get_global_prefs()
         self._mount_manually_edited = False
         self._remote_manually_edited = False
         self._oauth_proc: Optional[subprocess.Popen] = None
@@ -217,7 +336,7 @@ class AddAccountDialog(Adw.Dialog):
 
         self.set_title("Add Google Drive Account")
         self.set_content_width(500)
-        self.set_content_height(510)
+        self.set_content_height(520)
         self.connect("closed", self._on_dialog_closed)
 
         toolbar = Adw.ToolbarView()
@@ -231,6 +350,11 @@ class AddAccountDialog(Adw.Dialog):
 
         toolbar.set_content(self.stack)
         self.set_child(toolbar)
+
+    def _compute_mount_path(self, display_name: str, remote_name: str) -> str:
+        base_dir = Path(os.path.expanduser(self._prefs.get("default_mount_base", str(HOME))))
+        default_full = Path(default_mount_path_for(display_name, remote_name))
+        return str(base_dir / default_full.name)
 
     def _build_form_page(self) -> Gtk.Widget:
         page = Adw.PreferencesPage()
@@ -246,7 +370,7 @@ class AddAccountDialog(Adw.Dialog):
             if "gdrive" not in self._existing_remotes
             else slugify_remote(default_label, self._existing_remotes)
         )
-        default_mount = default_mount_path_for(default_label, default_remote)
+        default_mount = self._compute_mount_path(default_label, default_remote)
 
         self.name_row = Adw.EntryRow(title="Account Name")
         self.name_row.set_text(default_label)
@@ -279,7 +403,8 @@ class AddAccountDialog(Adw.Dialog):
             subtitle="Full caching provides the smoothest browsing and editing in Files",
         )
         self.cache_row.set_model(Gtk.StringList.new(CACHE_MODES))
-        self.cache_row.set_selected(0)
+        pref_mode = self._prefs.get("default_cache_mode", "full")
+        self.cache_row.set_selected(CACHE_MODES.index(pref_mode) if pref_mode in CACHE_MODES else 0)
         options_group.add(self.cache_row)
 
         page.add(options_group)
@@ -316,8 +441,10 @@ class AddAccountDialog(Adw.Dialog):
         box.set_margin_start(28)
         box.set_margin_end(28)
 
+        box.append(make_app_icon_image(64))
+
         self.spinner = Gtk.Spinner()
-        self.spinner.set_size_request(44, 44)
+        self.spinner.set_size_request(36, 36)
         box.append(self.spinner)
 
         self.auth_heading = Gtk.Label(label="Waiting for Google Sign-In...")
@@ -355,7 +482,7 @@ class AddAccountDialog(Adw.Dialog):
             self.remote_row.set_text(remote)
             self.remote_row.handler_unblock_by_func(self._on_remote_changed)
         if not self._mount_manually_edited:
-            mount_path = default_mount_path_for(
+            mount_path = self._compute_mount_path(
                 name or "Account",
                 self.remote_row.get_text().strip() or remote,
             )
@@ -398,6 +525,8 @@ class AddAccountDialog(Adw.Dialog):
             mount_path=mount_path,
             auto_mount=self.auto_mount_row.get_active(),
             vfs_cache_mode=CACHE_MODES[self.cache_row.get_selected()],
+            vfs_cache_max_size=self._prefs.get("default_cache_size", "2G"),
+            poll_interval=self._prefs.get("default_poll_interval", "1m"),
             show_bookmark=False,
         )
 
@@ -734,27 +863,63 @@ class AccountSettingsDialog(Adw.Dialog):
         alert.present(self.parent_window)
 
 
-class AccountCardRow(Adw.PreferencesRow):
-    """Rich libadwaita row showing account status badge, mount path, quota bar, and actions."""
+class KpiCard(Gtk.Box):
+    """Compact dashboard summary KPI card."""
+
+    def __init__(self, title: str, icon_name: str, accent_css: str) -> None:
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self.add_css_class("kpi-card")
+        self.set_hexpand(True)
+
+        icon_box = Gtk.Box()
+        icon_box.add_css_class("kpi-icon-box")
+        icon_box.add_css_class(accent_css)
+        icon_box.set_valign(Gtk.Align.CENTER)
+        icon = Gtk.Image.new_from_icon_name(icon_name)
+        icon.set_pixel_size(18)
+        icon.set_hexpand(True)
+        icon.set_vexpand(True)
+        icon_box.append(icon)
+        self.append(icon_box)
+
+        text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        text_box.set_valign(Gtk.Align.CENTER)
+        text_box.set_hexpand(True)
+
+        self.value_lbl = Gtk.Label(label="—")
+        self.value_lbl.add_css_class("kpi-value")
+        self.value_lbl.set_halign(Gtk.Align.START)
+        self.value_lbl.set_ellipsize(3)
+        text_box.append(self.value_lbl)
+
+        title_lbl = Gtk.Label(label=title)
+        title_lbl.add_css_class("kpi-label")
+        title_lbl.set_halign(Gtk.Align.START)
+        text_box.append(title_lbl)
+
+        self.append(text_box)
+
+    def set_value(self, text: str) -> None:
+        self.value_lbl.set_text(text)
+
+
+class DriveAccountCard(Gtk.Box):
+    """Modern elevated card representing one mounted/configured Google Drive account."""
 
     def __init__(
         self,
         cfg: AccountConfig,
         on_toggle: Callable[[Gtk.Switch, bool, AccountConfig], bool],
         on_open_folder: Callable[[str], None],
+        on_restart: Callable[[AccountConfig], None],
         on_open_settings: Callable[[AccountConfig], None],
+        on_copy_path: Callable[[str], None],
     ) -> None:
-        super().__init__()
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
         self.cfg = cfg
-        self.set_activatable(False)
+        self.add_css_class("drive-card")
 
-        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
-        root.set_margin_top(12)
-        root.set_margin_bottom(12)
-        root.set_margin_start(14)
-        root.set_margin_end(14)
-
-        # Left icon badge
+        # Left icon container
         icon_box = Gtk.Box()
         icon_box.set_valign(Gtk.Align.CENTER)
         icon_box.set_halign(Gtk.Align.CENTER)
@@ -767,24 +932,24 @@ class AccountCardRow(Adw.PreferencesRow):
             icon_box.add_css_class("account-icon-failed")
 
         icon = Gtk.Image.new_from_icon_name("drive-harddisk-symbolic")
-        icon.set_pixel_size(20)
+        icon.set_pixel_size(22)
         icon.set_hexpand(True)
         icon.set_vexpand(True)
         icon_box.append(icon)
-        root.append(icon_box)
+        self.append(icon_box)
 
-        # Middle info column
-        info_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        # Center info column
+        info_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
         info_box.set_hexpand(True)
         info_box.set_valign(Gtk.Align.CENTER)
 
-        # Top row: title + status pill + auto-mount badge
-        title_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        title_lbl = Gtk.Label(label=cfg.display_name)
-        title_lbl.add_css_class("heading")
-        title_lbl.set_halign(Gtk.Align.START)
-        title_lbl.set_ellipsize(3)  # Pango.EllipsizeMode.END
-        title_line.append(title_lbl)
+        # Top row: Display Name + Status Pill + Auto + Remote badge
+        top_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        name_lbl = Gtk.Label(label=cfg.display_name)
+        name_lbl.add_css_class("heading")
+        name_lbl.set_halign(Gtk.Align.START)
+        name_lbl.set_ellipsize(3)
+        top_line.append(name_lbl)
 
         status_text, status_css = {
             "mounted": ("Mounted", "status-mounted"),
@@ -797,28 +962,42 @@ class AccountCardRow(Adw.PreferencesRow):
         pill.add_css_class("status-pill")
         pill.add_css_class(status_css)
         pill.set_valign(Gtk.Align.CENTER)
-        title_line.append(pill)
+        top_line.append(pill)
 
         if cfg.auto_mount:
             auto_pill = Gtk.Label(label="Auto")
             auto_pill.add_css_class("auto-pill")
             auto_pill.set_valign(Gtk.Align.CENTER)
             auto_pill.set_tooltip_text("Auto-mounts on login")
-            title_line.append(auto_pill)
+            top_line.append(auto_pill)
 
-        info_box.append(title_line)
+        remote_pill = Gtk.Label(label=cfg.remote_name)
+        remote_pill.add_css_class("remote-pill")
+        remote_pill.set_valign(Gtk.Align.CENTER)
+        top_line.append(remote_pill)
 
-        # Path subtitle
+        info_box.append(top_line)
+
+        # Second row: Mount path + copy button
+        path_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         path_lbl = Gtk.Label(label=short_path(cfg.mount_path))
         path_lbl.add_css_class("dim-label")
         path_lbl.add_css_class("path-label")
         path_lbl.set_halign(Gtk.Align.START)
         path_lbl.set_ellipsize(3)
-        info_box.append(path_lbl)
+        path_line.append(path_lbl)
 
-        # Quota bar container (revealed once async quota loads)
+        copy_path_btn = Gtk.Button(icon_name="edit-copy-symbolic")
+        copy_path_btn.add_css_class("flat")
+        copy_path_btn.add_css_class("circular")
+        copy_path_btn.set_tooltip_text("Copy mount folder path")
+        copy_path_btn.connect("clicked", lambda _b: on_copy_path(cfg.mount_path))
+        path_line.append(copy_path_btn)
+        info_box.append(path_line)
+
+        # Third row: Storage quota progress bar
         self.quota_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        self.quota_box.set_margin_top(4)
+        self.quota_box.set_margin_top(2)
         self.quota_box.set_visible(False)
 
         self.quota_bar = Gtk.ProgressBar()
@@ -832,11 +1011,34 @@ class AccountCardRow(Adw.PreferencesRow):
         self.quota_box.append(self.quota_lbl)
 
         info_box.append(self.quota_box)
-        root.append(info_box)
+        self.append(info_box)
 
-        # Right controls
+        # Right controls column
         controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         controls.set_valign(Gtk.Align.CENTER)
+
+        open_btn = Gtk.Button()
+        open_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        open_box.append(Gtk.Image.new_from_icon_name("folder-open-symbolic"))
+        open_box.append(Gtk.Label(label="Open"))
+        open_btn.set_child(open_box)
+        open_btn.set_tooltip_text("Open in Ubuntu Files")
+        open_btn.set_sensitive(cfg.status == "mounted")
+        open_btn.connect("clicked", lambda _b: on_open_folder(cfg.mount_path))
+        controls.append(open_btn)
+
+        restart_btn = Gtk.Button(icon_name="view-refresh-symbolic")
+        restart_btn.add_css_class("flat")
+        restart_btn.set_tooltip_text("Restart mount")
+        restart_btn.set_sensitive(cfg.status in ("mounted", "failed"))
+        restart_btn.connect("clicked", lambda _b: on_restart(cfg))
+        controls.append(restart_btn)
+
+        settings_btn = Gtk.Button(icon_name="emblem-system-symbolic")
+        settings_btn.add_css_class("flat")
+        settings_btn.set_tooltip_text("Account settings")
+        settings_btn.connect("clicked", lambda _b: on_open_settings(cfg))
+        controls.append(settings_btn)
 
         switch = Gtk.Switch()
         switch.set_valign(Gtk.Align.CENTER)
@@ -845,24 +1047,11 @@ class AccountCardRow(Adw.PreferencesRow):
         switch.connect("state-set", on_toggle, cfg)
         controls.append(switch)
 
-        open_btn = Gtk.Button(icon_name="folder-open-symbolic")
-        open_btn.add_css_class("flat")
-        open_btn.set_tooltip_text("Open in Files")
-        open_btn.set_sensitive(cfg.status == "mounted")
-        open_btn.connect("clicked", lambda _b: on_open_folder(cfg.mount_path))
-        controls.append(open_btn)
-
-        settings_btn = Gtk.Button(icon_name="emblem-system-symbolic")
-        settings_btn.add_css_class("flat")
-        settings_btn.set_tooltip_text("Account Settings")
-        settings_btn.connect("clicked", lambda _b: on_open_settings(cfg))
-        controls.append(settings_btn)
-
-        root.append(controls)
-        self.set_child(root)
+        self.append(controls)
 
     def set_quota(self, quota: QuotaInfo) -> None:
-        self.quota_lbl.set_text(quota.label)
+        free_str = f" • {format_bytes(quota.free)} free" if quota.total > 0 else ""
+        self.quota_lbl.set_text(f"{quota.label}{free_str}")
         if quota.total > 0:
             self.quota_bar.set_fraction(quota.fraction)
             self.quota_bar.set_visible(True)
@@ -879,27 +1068,35 @@ class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application, backend: GDriveBackend) -> None:
         super().__init__(application=app, title=APP_NAME)
         self.backend = backend
-        self.set_default_size(740, 600)
-        self._account_rows: list[Gtk.Widget] = []
-        self._cards_by_remote: dict[str, AccountCardRow] = {}
+        self.set_default_size(820, 640)
+        self._accounts: list[AccountConfig] = []
+        self._cards_by_remote: dict[str, DriveAccountCard] = {}
+        self._quotas_by_remote: dict[str, QuotaInfo] = {}
         self._installing_rclone = False
+        self._loading_prefs = False
 
         toolbar = Adw.ToolbarView()
-        header = Adw.HeaderBar()
-        header.set_title_widget(
-            Adw.WindowTitle(
-                title=APP_NAME,
-                subtitle="Google Drive for Ubuntu Files",
-            )
-        )
 
-        # Left refresh button
+        # HeaderBar with ViewSwitcher
+        header = Adw.HeaderBar()
+        self.view_stack = Adw.ViewStack()
+
+        switcher = Adw.ViewSwitcher()
+        switcher.set_stack(self.view_stack)
+        switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
+        header.set_title_widget(switcher)
+
+        # Left header buttons: Refresh + Search toggle
         refresh_btn = Gtk.Button(icon_name="view-refresh-symbolic")
-        refresh_btn.set_tooltip_text("Refresh accounts (Ctrl+R)")
+        refresh_btn.set_tooltip_text("Refresh all (Ctrl+R)")
         refresh_btn.connect("clicked", lambda _b: self.refresh_all())
         header.pack_start(refresh_btn)
 
-        # Right primary menu + Add Account button
+        self.search_toggle = Gtk.ToggleButton(icon_name="system-search-symbolic")
+        self.search_toggle.set_tooltip_text("Search accounts (Ctrl+F)")
+        header.pack_start(self.search_toggle)
+
+        # Right header buttons: Primary menu + Add Account
         menu = Gio.Menu()
         menu.append("Install / Update rclone", "app.install-rclone")
         menu.append("Open rclone Config Folder", "app.open-config")
@@ -922,43 +1119,207 @@ class MainWindow(Adw.ApplicationWindow):
 
         toolbar.add_top_bar(header)
 
-        # Dependency banner (shown only if rclone or fusermount3 is missing)
+        # Dependency banner
         self.dep_banner = Adw.Banner()
         self.dep_banner.set_revealed(False)
         self.dep_banner.connect("button-clicked", lambda _b: self.install_rclone_async())
         toolbar.add_top_bar(self.dep_banner)
 
-        self.toast_overlay = Adw.ToastOverlay()
-        self.main_stack = Gtk.Stack()
-        self.main_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        # Search bar
+        self.search_entry = Gtk.SearchEntry(placeholder_text="Filter accounts by name, remote, or mount path...")
+        self.search_entry.set_hexpand(True)
+        self.search_entry.connect("search-changed", lambda _e: self._render_cards())
 
-        # Page 1: Empty State (Adw.StatusPage)
-        empty_page = Adw.StatusPage(
-            icon_name="folder-remote-symbolic",
-            title="Connect Your Google Drive",
-            description=(
-                "Mount one or multiple Google Drive accounts directly in Ubuntu Files "
-                "with automatic login mounting and fast local caching."
-            ),
+        search_clamp = Adw.Clamp(maximum_size=560)
+        search_clamp.set_child(self.search_entry)
+
+        self.search_bar = Gtk.SearchBar()
+        self.search_bar.set_child(search_clamp)
+        self.search_bar.connect_entry(self.search_entry)
+        self.search_bar.set_key_capture_widget(self)
+        self.search_toggle.bind_property(
+            "active",
+            self.search_bar,
+            "search-mode-enabled",
+            2,  # GObject.BindingFlags.BIDIRECTIONAL
         )
+        toolbar.add_top_bar(self.search_bar)
+
+        # Build the 3 tabs
+        drives_page = self._build_drives_tab()
+        settings_page = self._build_settings_tab()
+        logs_page = self._build_logs_tab()
+
+        self.view_stack.add_titled_with_icon(drives_page, "drives", "Drives", "drive-harddisk-symbolic")
+        self.view_stack.add_titled_with_icon(settings_page, "settings", "Settings", "emblem-system-symbolic")
+        self.view_stack.add_titled_with_icon(logs_page, "logs", "Logs", "utilities-terminal-symbolic")
+        self.view_stack.connect("notify::visible-child-name", self._on_tab_changed)
+
+        self.toast_overlay = Adw.ToastOverlay()
+        self.toast_overlay.set_child(self.view_stack)
+        toolbar.set_content(self.toast_overlay)
+
+        # Bottom view switcher bar for narrow windows
+        switcher_bar = Adw.ViewSwitcherBar()
+        switcher_bar.set_stack(self.view_stack)
+        toolbar.add_bottom_bar(switcher_bar)
+
+        bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 600sp"))
+        bp.add_setter(switcher_bar, "reveal", True)
+        bp.add_setter(header, "title-widget", Adw.WindowTitle(title=APP_NAME))
+        self.add_breakpoint(bp)
+
+        self.set_content(toolbar)
+        self.refresh_all()
+
+    # ------------------------------------------------------------------
+    # Tab 1: Drives Dashboard
+    # ------------------------------------------------------------------
+    def _build_drives_tab(self) -> Gtk.Widget:
+        self.drives_stack = Gtk.Stack()
+        self.drives_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+
+        # Empty state hero with our custom app icon
+        empty_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        empty_box.set_valign(Gtk.Align.CENTER)
+        empty_box.set_halign(Gtk.Align.CENTER)
+        empty_box.set_margin_top(40)
+        empty_box.set_margin_bottom(40)
+        empty_box.set_margin_start(32)
+        empty_box.set_margin_end(32)
+
+        empty_box.append(make_app_icon_image(104))
+
+        hero_title = Gtk.Label(label="Connect Your Google Drive")
+        hero_title.add_css_class("title-1")
+        empty_box.append(hero_title)
+
+        hero_desc = Gtk.Label(
+            label=(
+                "Mount one or multiple Google Drive accounts directly in Ubuntu Files\n"
+                "with automatic login mounting and fast local VFS caching."
+            )
+        )
+        hero_desc.set_justify(Gtk.Justification.CENTER)
+        hero_desc.set_wrap(True)
+        hero_desc.add_css_class("dim-label")
+        empty_box.append(hero_desc)
+
         cta_btn = Gtk.Button(label="Connect Google Drive")
         cta_btn.add_css_class("suggested-action")
         cta_btn.add_css_class("pill")
         cta_btn.set_halign(Gtk.Align.CENTER)
+        cta_btn.set_margin_top(6)
         cta_btn.connect("clicked", lambda _b: self.open_add_dialog())
-        empty_page.set_child(cta_btn)
-        self.main_stack.add_named(empty_page, "empty")
+        empty_box.append(cta_btn)
 
-        # Page 2: Accounts + System PreferencesPage
-        prefs_page = Adw.PreferencesPage()
+        self.drives_stack.add_named(empty_box, "empty")
 
-        self.accounts_group = Adw.PreferencesGroup(
-            title="Connected Accounts",
-            description="Mounted drives automatically appear in the Ubuntu Files sidebar with an eject button.",
+        # Populated dashboard
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+
+        clamp = Adw.Clamp(maximum_size=760)
+        clamp.set_margin_top(20)
+        clamp.set_margin_bottom(24)
+        clamp.set_margin_start(18)
+        clamp.set_margin_end(18)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+
+        # KPI Summary Strip
+        kpi_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        kpi_box.set_homogeneous(True)
+        self.kpi_mounts = KpiCard("Active Mounts", "drive-harddisk-symbolic", "kpi-green")
+        self.kpi_storage = KpiCard("Cloud Storage Used", "folder-remote-symbolic", "kpi-blue")
+        self.kpi_auto = KpiCard("Auto-Mount Enabled", "emblem-synchronizing-symbolic", "kpi-purple")
+        kpi_box.append(self.kpi_mounts)
+        kpi_box.append(self.kpi_storage)
+        kpi_box.append(self.kpi_auto)
+        content.append(kpi_box)
+
+        # Section header + batch actions
+        sec_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        sec_title = Gtk.Label(label="Connected Accounts")
+        sec_title.add_css_class("section-title")
+        sec_title.set_halign(Gtk.Align.START)
+        sec_title.set_hexpand(True)
+        sec_header.append(sec_title)
+
+        self.mount_all_btn = Gtk.Button(label="Mount All")
+        self.mount_all_btn.add_css_class("flat")
+        self.mount_all_btn.connect("clicked", lambda _b: self._batch_mount(True))
+        sec_header.append(self.mount_all_btn)
+
+        self.unmount_all_btn = Gtk.Button(label="Unmount All")
+        self.unmount_all_btn.add_css_class("flat")
+        self.unmount_all_btn.connect("clicked", lambda _b: self._batch_mount(False))
+        sec_header.append(self.unmount_all_btn)
+
+        content.append(sec_header)
+
+        # Cards container
+        self.cards_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        content.append(self.cards_box)
+
+        # Hint footer
+        hint_lbl = Gtk.Label(
+            label="Tip: Mounted drives appear automatically in the Ubuntu Files sidebar with an eject button."
         )
-        prefs_page.add(self.accounts_group)
+        hint_lbl.add_css_class("dim-label")
+        hint_lbl.add_css_class("caption")
+        hint_lbl.set_halign(Gtk.Align.START)
+        hint_lbl.set_wrap(True)
+        content.append(hint_lbl)
 
-        sys_group = Adw.PreferencesGroup(title="System &amp; Tools")
+        clamp.set_child(content)
+        scroller.set_child(clamp)
+        self.drives_stack.add_named(scroller, "list")
+
+        return self.drives_stack
+
+    # ------------------------------------------------------------------
+    # Tab 2: Global Settings & System Tools
+    # ------------------------------------------------------------------
+    def _build_settings_tab(self) -> Gtk.Widget:
+        page = Adw.PreferencesPage()
+
+        # Defaults for new accounts
+        defaults_group = Adw.PreferencesGroup(
+            title="Defaults for New Accounts",
+            description="Applied automatically when you connect a new Google Drive account.",
+        )
+
+        self.pref_mount_base_row = Adw.EntryRow(title="Default Parent Folder")
+        browse_base_btn = Gtk.Button(icon_name="folder-open-symbolic")
+        browse_base_btn.set_valign(Gtk.Align.CENTER)
+        browse_base_btn.add_css_class("flat")
+        browse_base_btn.set_tooltip_text("Choose default parent folder")
+        browse_base_btn.connect("clicked", self._on_browse_default_base)
+        self.pref_mount_base_row.add_suffix(browse_base_btn)
+        self.pref_mount_base_row.connect("apply", lambda _r: self._save_global_prefs())
+        self.pref_mount_base_row.set_show_apply_button(True)
+        defaults_group.add(self.pref_mount_base_row)
+
+        self.pref_cache_mode_row = Adw.ComboRow(title="Default VFS Cache Mode")
+        self.pref_cache_mode_row.set_model(Gtk.StringList.new(CACHE_MODES))
+        self.pref_cache_mode_row.connect("notify::selected", lambda _r, _p: self._save_global_prefs())
+        defaults_group.add(self.pref_cache_mode_row)
+
+        self.pref_cache_size_row = Adw.ComboRow(title="Default Max Cache Size")
+        self.pref_cache_size_row.set_model(Gtk.StringList.new(CACHE_SIZES))
+        self.pref_cache_size_row.connect("notify::selected", lambda _r, _p: self._save_global_prefs())
+        defaults_group.add(self.pref_cache_size_row)
+
+        self.pref_poll_row = Adw.ComboRow(title="Default Change Poll Interval")
+        self.pref_poll_row.set_model(Gtk.StringList.new(POLL_INTERVALS))
+        self.pref_poll_row.connect("notify::selected", lambda _r, _p: self._save_global_prefs())
+        defaults_group.add(self.pref_poll_row)
+
+        page.add(defaults_group)
+
+        # Engine & Tools
+        engine_group = Adw.PreferencesGroup(title="Engine &amp; System")
 
         self.rclone_row = Adw.ActionRow(title="rclone")
         self.rclone_row.add_prefix(Gtk.Image.new_from_icon_name("utilities-terminal-symbolic"))
@@ -966,11 +1327,24 @@ class MainWindow(Adw.ApplicationWindow):
         self.update_rclone_btn.set_valign(Gtk.Align.CENTER)
         self.update_rclone_btn.connect("clicked", lambda _b: self.install_rclone_async())
         self.rclone_row.add_suffix(self.update_rclone_btn)
-        sys_group.add(self.rclone_row)
+        engine_group.add(self.rclone_row)
 
         self.fuse_row = Adw.ActionRow(title="FUSE (fusermount3)")
         self.fuse_row.add_prefix(Gtk.Image.new_from_icon_name("drive-harddisk-symbolic"))
-        sys_group.add(self.fuse_row)
+        engine_group.add(self.fuse_row)
+
+        page.add(engine_group)
+
+        # Storage & Paths
+        files_group = Adw.PreferencesGroup(title="Cache &amp; Configuration Files")
+
+        self.total_cache_row = Adw.ActionRow(title="Local VFS Cache", subtitle="Calculating...")
+        self.total_cache_row.add_prefix(Gtk.Image.new_from_icon_name("drive-multidisk-symbolic"))
+        clear_all_btn = Gtk.Button(label="Clear All")
+        clear_all_btn.set_valign(Gtk.Align.CENTER)
+        clear_all_btn.connect("clicked", self._on_clear_all_caches)
+        self.total_cache_row.add_suffix(clear_all_btn)
+        files_group.add(self.total_cache_row)
 
         cfg_row = Adw.ActionRow(
             title="rclone Configuration",
@@ -981,23 +1355,171 @@ class MainWindow(Adw.ApplicationWindow):
         open_cfg_btn.set_valign(Gtk.Align.CENTER)
         open_cfg_btn.connect("clicked", lambda _b: self.open_config_folder())
         cfg_row.add_suffix(open_cfg_btn)
-        sys_group.add(cfg_row)
+        files_group.add(cfg_row)
 
-        prefs_page.add(sys_group)
-        self.main_stack.add_named(prefs_page, "accounts")
+        unit_row = Adw.ActionRow(
+            title="systemd User Services",
+            subtitle=short_path(str(self.backend.systemd_dir)),
+        )
+        unit_row.add_prefix(Gtk.Image.new_from_icon_name("system-run-symbolic"))
+        open_units_btn = Gtk.Button(label="Open Folder")
+        open_units_btn.set_valign(Gtk.Align.CENTER)
+        open_units_btn.connect("clicked", lambda _b: self._open_systemd_dir())
+        unit_row.add_suffix(open_units_btn)
+        files_group.add(unit_row)
 
-        self.toast_overlay.set_child(self.main_stack)
-        toolbar.set_content(self.toast_overlay)
-        self.set_content(toolbar)
+        page.add(files_group)
+        return page
 
-        self.refresh_all()
+    # ------------------------------------------------------------------
+    # Tab 3: Live Logs Viewer
+    # ------------------------------------------------------------------
+    def _build_logs_tab(self) -> Gtk.Widget:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(16)
+        box.set_margin_bottom(16)
+        box.set_margin_start(18)
+        box.set_margin_end(18)
 
+        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+
+        lbl = Gtk.Label(label="Account:")
+        lbl.add_css_class("heading")
+        controls.append(lbl)
+
+        self.log_account_model = Gtk.StringList.new([])
+        self.log_dropdown = Gtk.DropDown(model=self.log_account_model)
+        self.log_dropdown.set_hexpand(True)
+        self.log_dropdown.connect("notify::selected", lambda _d, _p: self._load_selected_logs())
+        controls.append(self.log_dropdown)
+
+        refresh_logs_btn = Gtk.Button(icon_name="view-refresh-symbolic")
+        refresh_logs_btn.set_tooltip_text("Reload logs")
+        refresh_logs_btn.connect("clicked", lambda _b: self._load_selected_logs())
+        controls.append(refresh_logs_btn)
+
+        copy_logs_btn = Gtk.Button(label="Copy Logs")
+        copy_logs_btn.connect("clicked", self._on_copy_tab_logs)
+        controls.append(copy_logs_btn)
+
+        box.append(controls)
+
+        self.log_text_view = Gtk.TextView()
+        self.log_text_view.set_editable(False)
+        self.log_text_view.set_monospace(True)
+        self.log_text_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.log_text_view.set_top_margin(12)
+        self.log_text_view.set_bottom_margin(12)
+        self.log_text_view.set_left_margin(12)
+        self.log_text_view.set_right_margin(12)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.add_css_class("log-view-frame")
+        scroller.set_vexpand(True)
+        scroller.set_hexpand(True)
+        scroller.set_child(self.log_text_view)
+        box.append(scroller)
+
+        return box
+
+    # ------------------------------------------------------------------
+    # Data Loading & Rendering
+    # ------------------------------------------------------------------
     def show_toast(self, message: str) -> None:
         self.toast_overlay.add_toast(Adw.Toast(title=message, timeout=3))
 
     def open_config_folder(self) -> None:
         self.backend.rclone_conf.parent.mkdir(parents=True, exist_ok=True)
         open_in_files(str(self.backend.rclone_conf.parent))
+
+    def _open_systemd_dir(self) -> None:
+        self.backend.systemd_dir.mkdir(parents=True, exist_ok=True)
+        open_in_files(str(self.backend.systemd_dir))
+
+    def _load_global_prefs_ui(self) -> None:
+        self._loading_prefs = True
+        try:
+            prefs = self.backend.get_global_prefs()
+            self.pref_mount_base_row.set_text(prefs["default_mount_base"])
+            cm = prefs["default_cache_mode"]
+            self.pref_cache_mode_row.set_selected(CACHE_MODES.index(cm) if cm in CACHE_MODES else 0)
+            cs = prefs["default_cache_size"]
+            self.pref_cache_size_row.set_selected(CACHE_SIZES.index(cs) if cs in CACHE_SIZES else 2)
+            pi = prefs["default_poll_interval"]
+            self.pref_poll_row.set_selected(POLL_INTERVALS.index(pi) if pi in POLL_INTERVALS else 0)
+        finally:
+            self._loading_prefs = False
+
+    def _save_global_prefs(self) -> None:
+        if self._loading_prefs:
+            return
+        prefs = {
+            "default_mount_base": os.path.expanduser(
+                self.pref_mount_base_row.get_text().strip() or str(HOME)
+            ),
+            "default_cache_mode": CACHE_MODES[self.pref_cache_mode_row.get_selected()],
+            "default_cache_size": CACHE_SIZES[self.pref_cache_size_row.get_selected()],
+            "default_poll_interval": POLL_INTERVALS[self.pref_poll_row.get_selected()],
+        }
+        self.backend.save_global_prefs(prefs)
+        self.show_toast("Default settings saved")
+
+    def _on_browse_default_base(self, _btn: Gtk.Button) -> None:
+        dialog = Gtk.FileDialog(title="Select Default Mount Parent Folder")
+        current = Path(os.path.expanduser(self.pref_mount_base_row.get_text().strip() or str(HOME)))
+        dialog.set_initial_folder(Gio.File.new_for_path(str(current if current.is_dir() else HOME)))
+
+        def on_selected(dlg: Gtk.FileDialog, res: Gio.AsyncResult) -> None:
+            try:
+                folder = dlg.select_folder_finish(res)
+                if folder and folder.get_path():
+                    self.pref_mount_base_row.set_text(folder.get_path())
+                    self._save_global_prefs()
+            except GLib.Error:
+                pass
+
+        dialog.select_folder(self, None, on_selected)
+
+    def _on_tab_changed(self, _stack: Adw.ViewStack, _param: object) -> None:
+        name = self.view_stack.get_visible_child_name()
+        if name == "logs":
+            self._load_selected_logs()
+        elif name == "settings":
+            self._refresh_cache_size_async()
+
+    def _refresh_cache_size_async(self) -> None:
+        run_async(
+            self.backend.get_total_cache_bytes,
+            lambda b: self.total_cache_row.set_subtitle(f"{format_bytes(int(b))} used on disk"),
+            lambda _e: self.total_cache_row.set_subtitle("Unavailable"),
+        )
+
+    def _on_clear_all_caches(self, _btn: Gtk.Button) -> None:
+        self.show_toast("Clearing local caches...")
+        run_async(
+            self.backend.clear_all_caches,
+            lambda _r: (self._refresh_cache_size_async(), self.show_toast("Cleared all local VFS caches")),
+            lambda exc: self.show_toast(f"Failed: {exc}"),
+        )
+
+    def _load_selected_logs(self) -> None:
+        idx = self.log_dropdown.get_selected()
+        if not self._accounts or idx == Gtk.INVALID_LIST_POSITION or idx >= len(self._accounts):
+            self.log_text_view.get_buffer().set_text("No Google Drive accounts configured yet.")
+            return
+        cfg = self._accounts[idx]
+        self.log_text_view.get_buffer().set_text(f"Loading logs for {cfg.service_name}...")
+        run_async(
+            lambda: self.backend.get_service_logs(cfg, lines=120),
+            lambda txt: self.log_text_view.get_buffer().set_text(str(txt)),
+            lambda exc: self.log_text_view.get_buffer().set_text(f"Error: {exc}"),
+        )
+
+    def _on_copy_tab_logs(self, _btn: Gtk.Button) -> None:
+        buf = self.log_text_view.get_buffer()
+        text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+        copy_to_clipboard(text)
+        self.show_toast("Logs copied to clipboard")
 
     def install_rclone_async(self) -> None:
         if self._installing_rclone:
@@ -1031,6 +1553,9 @@ class MainWindow(Adw.ApplicationWindow):
         if toast_msg:
             self.show_toast(toast_msg)
 
+        self._load_global_prefs_ui()
+        self._refresh_cache_size_async()
+
         rclone_ok, rclone_info = self.backend.get_rclone_version()
         fuse_ok, fuse_info = self.backend.get_fuse_status()
 
@@ -1044,49 +1569,143 @@ class MainWindow(Adw.ApplicationWindow):
             self.dep_banner.set_button_label("Install rclone")
             self.dep_banner.set_revealed(True)
         elif not fuse_ok:
-            self.dep_banner.set_title("FUSE (fusermount3) is missing — install it via: sudo apt install fuse3")
+            self.dep_banner.set_title("FUSE (fusermount3) is missing — install via: sudo apt install fuse3")
             self.dep_banner.set_button_label("")
             self.dep_banner.set_revealed(True)
         else:
             self.dep_banner.set_revealed(False)
 
-        for row in self._account_rows:
-            self.accounts_group.remove(row)
-        self._account_rows.clear()
-        self._cards_by_remote.clear()
+        self._accounts = self.backend.list_accounts()
+        self._quotas_by_remote.clear()
 
-        accounts = self.backend.list_accounts()
-        if not accounts:
-            self.main_stack.set_visible_child_name("empty")
+        # Sync Logs tab dropdown
+        self.log_account_model = Gtk.StringList.new(
+            [f"{a.display_name} ({a.remote_name})" for a in self._accounts]
+        )
+        self.log_dropdown.set_model(self.log_account_model)
+        if self._accounts:
+            self.log_dropdown.set_selected(0)
+
+        if not self._accounts:
+            self.drives_stack.set_visible_child_name("empty")
             return
 
-        self.main_stack.set_visible_child_name("accounts")
-        for cfg in accounts:
-            card = AccountCardRow(
+        self.drives_stack.set_visible_child_name("list")
+        self._update_kpis()
+        self._render_cards()
+
+        for cfg in self._accounts:
+            if cfg.status == "mounted":
+                self._fetch_quota_async(cfg.remote_name)
+
+        if self.view_stack.get_visible_child_name() == "logs":
+            self._load_selected_logs()
+
+    def _update_kpis(self) -> None:
+        total = len(self._accounts)
+        mounted = sum(1 for a in self._accounts if a.status == "mounted")
+        auto_cnt = sum(1 for a in self._accounts if a.auto_mount)
+
+        self.kpi_mounts.set_value(f"{mounted} / {total}")
+        self.kpi_auto.set_value(f"{auto_cnt} Enabled")
+
+        self.mount_all_btn.set_visible(total >= 2 and mounted < total)
+        self.unmount_all_btn.set_visible(total >= 2 and mounted > 0)
+
+        if self._quotas_by_remote:
+            used_sum = sum(q.used for q in self._quotas_by_remote.values())
+            total_sum = sum(q.total for q in self._quotas_by_remote.values())
+            if total_sum > 0:
+                self.kpi_storage.set_value(f"{format_bytes(used_sum)} / {format_bytes(total_sum)}")
+            else:
+                self.kpi_storage.set_value(format_bytes(used_sum))
+        else:
+            self.kpi_storage.set_value("Loading..." if mounted > 0 else "—")
+
+    def _render_cards(self) -> None:
+        child = self.cards_box.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            self.cards_box.remove(child)
+            child = nxt
+        self._cards_by_remote.clear()
+
+        query = self.search_entry.get_text().strip().lower()
+        shown = 0
+        for cfg in self._accounts:
+            haystack = f"{cfg.display_name} {cfg.remote_name} {cfg.mount_path}".lower()
+            if query and query not in haystack:
+                continue
+
+            card = DriveAccountCard(
                 cfg=cfg,
                 on_toggle=self._on_toggle_mount,
                 on_open_folder=open_in_files,
+                on_restart=self._on_quick_restart,
                 on_open_settings=self._on_open_settings,
+                on_copy_path=self._on_copy_mount_path,
             )
-            self.accounts_group.add(card)
-            self._account_rows.append(card)
+            if cfg.remote_name in self._quotas_by_remote:
+                card.set_quota(self._quotas_by_remote[cfg.remote_name])
+            self.cards_box.append(card)
             self._cards_by_remote[cfg.remote_name] = card
+            shown += 1
 
-            if cfg.status == "mounted":
-                self._fetch_quota_async(cfg.remote_name)
+        if shown == 0 and query:
+            no_match = Gtk.Label(label=f'No accounts matching "{query}"')
+            no_match.add_css_class("dim-label")
+            no_match.set_margin_top(24)
+            self.cards_box.append(no_match)
 
     def _fetch_quota_async(self, remote_name: str) -> None:
         def on_quota(quota: object) -> None:
             if not isinstance(quota, QuotaInfo):
                 return
+            self._quotas_by_remote[remote_name] = quota
             card = self._cards_by_remote.get(remote_name)
             if card:
                 card.set_quota(quota)
+            self._update_kpis()
 
         run_async(
             lambda: self.backend.get_quota_info(remote_name),
             on_quota,
             lambda _e: None,
+        )
+
+    def _batch_mount(self, mount: bool) -> None:
+        targets = [
+            a for a in self._accounts if (a.status != "mounted" if mount else a.status == "mounted")
+        ]
+        if not targets:
+            return
+        verb = "Mounting" if mount else "Unmounting"
+        self.show_toast(f"{verb} {len(targets)} drive(s)...")
+
+        def work() -> None:
+            for cfg in targets:
+                if mount:
+                    self.backend.mount_account(cfg)
+                else:
+                    self.backend.unmount_account(cfg)
+
+        done_verb = "Mounted" if mount else "Unmounted"
+        run_async(
+            work,
+            lambda _r: self.refresh_all(f"{done_verb} {len(targets)} drive(s)"),
+            lambda exc: self.refresh_all(f"Error: {exc}"),
+        )
+
+    def _on_copy_mount_path(self, mount_path: str) -> None:
+        copy_to_clipboard(mount_path)
+        self.show_toast(f"Copied {short_path(mount_path)}")
+
+    def _on_quick_restart(self, cfg: AccountConfig) -> None:
+        self.show_toast(f"Restarting {cfg.display_name}...")
+        run_async(
+            lambda: self.backend.restart_account(cfg),
+            lambda _r: self.refresh_all(f"Restarted {cfg.display_name}"),
+            lambda exc: self.refresh_all(f"Restart failed: {exc}"),
         )
 
     def _on_toggle_mount(self, switch: Gtk.Switch, state: bool, cfg: AccountConfig) -> bool:
@@ -1116,6 +1735,9 @@ class MainWindow(Adw.ApplicationWindow):
         )
         dlg.present(self)
 
+    def toggle_search(self) -> None:
+        self.search_bar.set_search_mode(not self.search_bar.get_search_mode())
+
     def open_add_dialog(self) -> None:
         rclone_ok, _ = self.backend.get_rclone_version()
         if not rclone_ok:
@@ -1139,6 +1761,7 @@ class GDriveManagerApp(Adw.Application):
         actions = [
             ("add-account", self._on_add_account, ["<Primary>n"]),
             ("refresh", self._on_refresh, ["<Primary>r"]),
+            ("search", self._on_search, ["<Primary>f"]),
             ("install-rclone", self._on_install_rclone, None),
             ("open-config", self._on_open_config, None),
             ("about", self._on_about, None),
@@ -1153,7 +1776,7 @@ class GDriveManagerApp(Adw.Application):
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
-        install_css()
+        setup_theme_and_css()
 
     def do_activate(self) -> None:
         if not self.win:
@@ -1168,6 +1791,10 @@ class GDriveManagerApp(Adw.Application):
         if self.win:
             self.win.refresh_all("Refreshed accounts")
 
+    def _on_search(self, _a: Gio.SimpleAction, _p: object) -> None:
+        if self.win:
+            self.win.toggle_search()
+
     def _on_install_rclone(self, _a: Gio.SimpleAction, _p: object) -> None:
         if self.win:
             self.win.install_rclone_async()
@@ -1181,7 +1808,7 @@ class GDriveManagerApp(Adw.Application):
             return
         about = Adw.AboutDialog(
             application_name=APP_NAME,
-            application_icon="folder-remote-symbolic",
+            application_icon=APP_ID,
             version=APP_VERSION,
             developer_name="Mahdi Bashirpour",
             website=REPO_URL,

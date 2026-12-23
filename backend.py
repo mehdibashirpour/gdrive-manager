@@ -20,7 +20,7 @@ from typing import Callable, Optional
 
 APP_ID = "io.github.mahdibashirpour.GDriveManager"
 APP_NAME = "Google Drive Manager"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 REPO_URL = "https://github.com/mahdibashirpour/gdrive-manager"
 ISSUES_URL = f"{REPO_URL}/issues"
 
@@ -272,15 +272,16 @@ class GDriveBackend:
     # ------------------------------------------------------------------
     def _load_meta(self) -> dict:
         if not self.settings_path.is_file():
-            return {"accounts": {}}
+            return {"accounts": {}, "prefs": {}}
         try:
             data = json.loads(self.settings_path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 data.setdefault("accounts", {})
+                data.setdefault("prefs", {})
                 return data
         except Exception:
             pass
-        return {"accounts": {}}
+        return {"accounts": {}, "prefs": {}}
 
     def _save_meta(self, data: dict) -> None:
         self.settings_path.parent.mkdir(parents=True, exist_ok=True)
@@ -288,6 +289,46 @@ class GDriveBackend:
             json.dumps(data, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
+
+    def get_global_prefs(self) -> dict:
+        """Return global default preferences for new accounts."""
+        prefs = self._load_meta().get("prefs", {})
+        return {
+            "default_mount_base": prefs.get("default_mount_base", str(HOME)),
+            "default_cache_mode": prefs.get("default_cache_mode", "full"),
+            "default_cache_size": prefs.get("default_cache_size", "2G"),
+            "default_poll_interval": prefs.get("default_poll_interval", "1m"),
+        }
+
+    def save_global_prefs(self, prefs: dict) -> None:
+        meta = self._load_meta()
+        meta["prefs"] = {
+            "default_mount_base": prefs.get("default_mount_base", str(HOME)),
+            "default_cache_mode": prefs.get("default_cache_mode", "full"),
+            "default_cache_size": prefs.get("default_cache_size", "2G"),
+            "default_poll_interval": prefs.get("default_poll_interval", "1m"),
+        }
+        self._save_meta(meta)
+
+    def get_total_cache_bytes(self) -> int:
+        """Compute total local rclone VFS cache size in bytes."""
+        total = 0
+        for sub in ("vfs", "vfsMeta"):
+            base = self.cache_dir / sub
+            if not base.exists():
+                continue
+            for root, _dirs, files in os.walk(base):
+                for fname in files:
+                    try:
+                        total += (Path(root) / fname).stat().st_size
+                    except OSError:
+                        pass
+        return total
+
+    def clear_all_caches(self) -> None:
+        """Clear local VFS cache for all Google Drive accounts."""
+        for cfg in self.list_accounts():
+            self.clear_cache(cfg)
 
     # ------------------------------------------------------------------
     # rclone.conf parsing

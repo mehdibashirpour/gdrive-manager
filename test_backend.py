@@ -109,6 +109,26 @@ class BackendTests(unittest.TestCase):
             "http://127.0.0.1:53682/auth?state=abc123",
         )
 
+    def test_global_prefs_and_cache_size(self) -> None:
+        defaults = self.backend.get_global_prefs()
+        self.assertEqual(defaults["default_cache_mode"], "full")
+        self.backend.save_global_prefs(
+            {
+                "default_mount_base": str(self.root / "Drives"),
+                "default_cache_mode": "writes",
+                "default_cache_size": "5G",
+                "default_poll_interval": "5m",
+            }
+        )
+        reloaded = self.backend.get_global_prefs()
+        self.assertEqual(reloaded["default_cache_mode"], "writes")
+        self.assertEqual(reloaded["default_cache_size"], "5G")
+
+        vfs_file = self.backend.cache_dir / "vfs" / "gdrive" / "sample.bin"
+        vfs_file.parent.mkdir(parents=True, exist_ok=True)
+        vfs_file.write_bytes(b"x" * 2048)
+        self.assertEqual(self.backend.get_total_cache_bytes(), 2048)
+
 
 if __name__ == "__main__":
     unittest.main()

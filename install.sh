@@ -6,7 +6,7 @@ REPO_TARBALL="https://github.com/mahdibashirpour/gdrive-manager/archive/refs/hea
 INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gdrive-manager"
 BIN_DIR="$HOME/.local/bin"
 APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
+HICOLOR_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
 
 echo "==> Installing Google Drive Manager..."
 
@@ -54,13 +54,21 @@ if [[ ${#MISSING_APT[@]} -gt 0 ]]; then
   echo ""
 fi
 
-# Copy application files
-mkdir -p "$INSTALL_DIR" "$BIN_DIR" "$APPS_DIR" "$ICON_DIR"
+# Install application files and icons
+mkdir -p "$INSTALL_DIR/assets" "$BIN_DIR" "$APPS_DIR" "$HICOLOR_DIR/scalable/apps"
 install -m 0755 "$SRC_DIR/app.py" "$INSTALL_DIR/app.py"
 install -m 0644 "$SRC_DIR/backend.py" "$INSTALL_DIR/backend.py"
 install -m 0644 "$SRC_DIR/ui.py" "$INSTALL_DIR/ui.py"
 install -m 0644 "$SRC_DIR/icon.svg" "$INSTALL_DIR/icon.svg"
-install -m 0644 "$SRC_DIR/icon.svg" "$ICON_DIR/${APP_ID}.svg"
+install -m 0644 "$SRC_DIR/icon.svg" "$HICOLOR_DIR/scalable/apps/${APP_ID}.svg"
+
+for size in 48 64 128 256; do
+  if [[ -f "$SRC_DIR/assets/icon-${size}.png" ]]; then
+    mkdir -p "$HICOLOR_DIR/${size}x${size}/apps"
+    install -m 0644 "$SRC_DIR/assets/icon-${size}.png" "$INSTALL_DIR/assets/icon-${size}.png"
+    install -m 0644 "$SRC_DIR/assets/icon-${size}.png" "$HICOLOR_DIR/${size}x${size}/apps/${APP_ID}.png"
+  fi
+done
 
 # Create CLI symlink
 ln -sf "$INSTALL_DIR/app.py" "$BIN_DIR/gdrive-manager"
@@ -78,7 +86,7 @@ if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  gtk-update-icon-cache -f -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" >/dev/null 2>&1 || true
+  gtk-update-icon-cache -f -t "$HICOLOR_DIR" >/dev/null 2>&1 || true
 fi
 
 echo ""

@@ -1,27 +1,113 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2a3142"/>
-      <stop offset="100%" stop-color="#171b24"/>
+    <filter id="dropShadow" x="-15%" y="-10%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+    <filter id="emblemShadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="3.5" stdDeviation="3" flood-color="#050814" flood-opacity="0.52"/>
+    </filter>
+    <filter id="ledGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <linearGradient id="baseEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#192033"/>
+      <stop offset="100%" stop-color="#0a0e18"/>
     </linearGradient>
-    <linearGradient id="yellow" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fdd663"/>
-      <stop offset="100%" stop-color="#fbbc04"/>
+    <radialGradient id="bodyGrad" cx="34%" cy="16%" r="88%">
+      <stop offset="0%" stop-color="#334060"/>
+      <stop offset="52%" stop-color="#1d2438"/>
+      <stop offset="100%" stop-color="#101522"/>
+    </radialGradient>
+    <linearGradient id="topGloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#34a853"/>
-      <stop offset="100%" stop-color="#0f9d58"/>
+    <radialGradient id="centerGlow" cx="50%" cy="44%" r="42%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#34d399" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="goldRibbon" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#ffe169"/>
+      <stop offset="55%" stop-color="#fbbc04"/>
+      <stop offset="100%" stop-color="#e39600"/>
     </linearGradient>
-    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#4285f4"/>
-      <stop offset="100%" stop-color="#669df6"/>
+    <linearGradient id="greenRibbon" x1="0.85" y1="0" x2="0.1" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="55%" stop-color="#1fa855"/>
+      <stop offset="100%" stop-color="#0f7c3c"/>
     </linearGradient>
+    <linearGradient id="blueRibbon" x1="0" y1="0.1" x2="1" y2="0.7">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="55%" stop-color="#5398ff"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="trayGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0f19" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#070a12" stop-opacity="0.9"/>
+    </linearGradient>
+
+    <!-- Exact mathematically rounded outer hexagon (A=28,4 B=52,4 C=76,45.57 D=64,66.35 E=16,66.35 F=4,45.57) -->
+    <clipPath id="driveHex">
+      <path d="
+        M 32.5,4 L 47.5,4
+        Q 52,4 54.25,7.9
+        L 73.75,41.67
+        Q 76,45.57 73.75,49.47
+        L 66.25,62.45
+        Q 64,66.35 59.5,66.35
+        L 20.5,66.35
+        Q 16,66.35 13.75,62.45
+        L 6.25,49.47
+        Q 4,45.57 6.25,41.67
+        L 25.75,7.9
+        Q 28,4 32.5,4 Z
+      "/>
+    </clipPath>
   </defs>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
-  <g transform="translate(20, 25)">
-    <polygon points="30,6 58,6 86,54 58,54" fill="url(#yellow)"/>
-    <polygon points="30,6 44,30 16,78 2,54" fill="url(#green)"/>
-    <polygon points="16,78 72,78 86,54 30,54" fill="url(#blue)"/>
-    <polygon points="30,54 44,30 58,54" fill="#171b24" fill-opacity="0.18"/>
+
+  <!-- 3D GNOME HIG Squircle Plate + Shadow -->
+  <g filter="url(#dropShadow)">
+    <rect x="10" y="12" width="108" height="106" rx="25" fill="url(#baseEdge)"/>
+    <rect x="10" y="8" width="108" height="104" rx="25" fill="url(#bodyGrad)"/>
   </g>
+
+  <!-- Ambient Glow & Top Rim Sheen -->
+  <rect x="10" y="8" width="108" height="104" rx="25" fill="url(#centerGlow)"/>
+  <rect x="10" y="8" width="108" height="54" rx="25" fill="url(#topGloss)"/>
+  <rect x="11" y="9" width="106" height="102" rx="24" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5"/>
+
+  <!-- Precision Google Drive Prism Emblem (centered at x=24, y=20) -->
+  <g transform="translate(24, 19)" filter="url(#emblemShadow)">
+    <g clip-path="url(#driveHex)">
+      <!-- Gold Right Ribbon -->
+      <polygon points="28,4 52,4 76,45.57 52,45.57" fill="url(#goldRibbon)"/>
+      <!-- Blue Bottom Ribbon -->
+      <polygon points="28,45.57 76,45.57 64,66.35 16,66.35" fill="url(#blueRibbon)"/>
+      <!-- Green Left Ribbon -->
+      <polygon points="28,4 40,24.78 16,66.35 4,45.57" fill="url(#greenRibbon)"/>
+
+      <!-- Crisp Origami Fold Corners (exact equilateral triangle junctions) -->
+      <!-- Top-left Green/Gold fold -->
+      <polygon points="28,4 40,24.78 28,24.78" fill="#137333" fill-opacity="0.34"/>
+      <!-- Bottom-left Green/Blue fold -->
+      <polygon points="28,45.57 16,66.35 34,55.96" fill="#174ea6" fill-opacity="0.34"/>
+      <!-- Bottom-right Gold/Blue fold -->
+      <polygon points="52,45.57 76,45.57 64,66.35" fill="#1d4ed8" fill-opacity="0.18"/>
+      <!-- Subtle specular highlight on top edge of gold ribbon -->
+      <polygon points="28,4 52,4 54,7.5 30,7.5" fill="#ffffff" fill-opacity="0.24"/>
+    </g>
+  </g>
+
+  <!-- Mounted Drive Dock Bar + Glowing Emerald Status LED -->
+  <rect x="24" y="94" width="80" height="10" rx="5" fill="url(#trayGrad)" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
+  <rect x="30" y="98" width="44" height="2" rx="1" fill="#94a3b8" fill-opacity="0.4"/>
+  <circle cx="96" cy="99" r="2.7" fill="#34d399" filter="url(#ledGlow)"/>
 </svg>

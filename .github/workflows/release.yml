@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify syntax and unit tests
+        run: |
+          python3 -m py_compile app.py backend.py ui.py test_backend.py
+          bash -n install.sh && bash -n uninstall.sh
+          python3 -m unittest discover -s . -v
+
+      - name: Build release archive and SHA256SUMS
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          git archive --format=tar.gz --prefix="gdrive-manager-${TAG}/" -o "dist/gdrive-manager-${TAG}.tar.gz" HEAD
+          (cd dist && sha256sum "gdrive-manager-${TAG}.tar.gz" > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/gdrive-manager-*.tar.gz
+            dist/SHA256SUMS
