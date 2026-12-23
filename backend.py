@@ -20,7 +20,7 @@ from typing import Callable, Optional
 
 APP_ID = "io.github.mahdibashirpour.GDriveManager"
 APP_NAME = "Google Drive Manager"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 REPO_URL = "https://github.com/mahdibashirpour/gdrive-manager"
 ISSUES_URL = f"{REPO_URL}/issues"
 
@@ -69,7 +69,7 @@ class AccountConfig:
     vfs_cache_mode: str = "full"
     vfs_cache_max_size: str = "2G"
     vfs_cache_max_age: str = "24h"
-    dir_cache_time: str = "5m"
+    dir_cache_time: str = "72h"
     poll_interval: str = "1m"
     show_bookmark: bool = False
     # Runtime status fields
@@ -469,12 +469,28 @@ class GDriveBackend:
                 shlex.quote(cfg.vfs_cache_max_size),
                 "--vfs-cache-max-age",
                 shlex.quote(cfg.vfs_cache_max_age),
+                "--vfs-read-ahead",
+                "64M",
             ]
         args += [
             "--dir-cache-time",
             shlex.quote(cfg.dir_cache_time),
             "--poll-interval",
             shlex.quote(cfg.poll_interval),
+            "--vfs-refresh",
+            "--vfs-fast-fingerprint",
+            "--vfs-read-chunk-size",
+            "16M",
+            "--vfs-read-chunk-size-limit",
+            "128M",
+            "--buffer-size",
+            "32M",
+            "--attr-timeout",
+            "15s",
+            "--drive-pacer-min-sleep",
+            "10ms",
+            "--drive-pacer-burst",
+            "200",
         ]
 
         exec_start = " ".join(args)
@@ -575,7 +591,7 @@ class GDriveBackend:
                 vfs_cache_mode=unit_info.get("vfs_cache_mode", saved.get("vfs_cache_mode", "full")),
                 vfs_cache_max_size=unit_info.get("vfs_cache_max_size", saved.get("vfs_cache_max_size", "2G")),
                 vfs_cache_max_age=unit_info.get("vfs_cache_max_age", saved.get("vfs_cache_max_age", "24h")),
-                dir_cache_time=unit_info.get("dir_cache_time", saved.get("dir_cache_time", "5m")),
+                dir_cache_time=unit_info.get("dir_cache_time", saved.get("dir_cache_time", "72h")),
                 poll_interval=unit_info.get("poll_interval", saved.get("poll_interval", "1m")),
                 show_bookmark=self.has_bookmark(mount_path),
             )

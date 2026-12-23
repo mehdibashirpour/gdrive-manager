@@ -4,6 +4,14 @@ All notable changes to **Google Drive Manager** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-23
+
+### Improved
+- **Dramatically Faster Folder Browsing in Ubuntu Files**:
+  - Increased `--dir-cache-time` from `5m` to `72h` (still kept live via `--poll-interval 1m` change notifications).
+  - Enabled `--vfs-refresh` to pre-warm the full Google Drive folder tree in the background on mount start, eliminating multi-second lag when clicking into folders and subfolders.
+  - Added `--vfs-fast-fingerprint`, `--vfs-read-chunk-size 16M`, `--vfs-read-ahead 64M`, `--buffer-size 32M`, `--attr-timeout 15s`, and faster Google Drive API pacing (`--drive-pacer-min-sleep 10ms --drive-pacer-burst 200`).
+
 ## [1.1.1] - 2026-12-23
 
 ### Fixed
