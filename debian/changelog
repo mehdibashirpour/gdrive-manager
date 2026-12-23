@@ -1,5 +1,5 @@
 gdrive-manager (1.2.0-1) unstable; urgency=medium
 
-  * Initial Debian release.
+  * Initial Debian release (Closes: #1158851).
 
- -- Mehdi Bashirpour <bashirpourmehdi4@gmail.com>  Wed, 23 Dec 2026 15:30:00 +0330
+ -- Mehdi Bashirpour <bashirpourmehdi4@gmail.com>  Wed, 23 Dec 2026 15:38:00 +0330
