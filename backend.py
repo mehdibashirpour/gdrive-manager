@@ -18,10 +18,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-APP_ID = "io.github.mahdibashirpour.GDriveManager"
+APP_ID = "io.github.mehdibashirpour.GDriveManager"
 APP_NAME = "Google Drive Manager"
-APP_VERSION = "1.1.2"
-REPO_URL = "https://github.com/mahdibashirpour/gdrive-manager"
+APP_VERSION = "1.2.0"
+REPO_URL = "https://github.com/mehdibashirpour/gdrive-manager"
 ISSUES_URL = f"{REPO_URL}/issues"
 
 HOME = Path.home()

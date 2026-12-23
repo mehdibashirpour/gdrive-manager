@@ -8,4 +8,4 @@ Icon=@ICON_NAME@
 Terminal=false
 Categories=Utility;System;Settings;
 Keywords=google;drive;rclone;cloud;files;sync;mount;ubuntu;
-StartupWMClass=io.github.mahdibashirpour.GDriveManager
+StartupWMClass=io.github.mehdibashirpour.GDriveManager

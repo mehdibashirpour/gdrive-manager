@@ -1837,7 +1837,7 @@ class GDriveManagerApp(Adw.Application):
             application_name=APP_NAME,
             application_icon=APP_ID,
             version=APP_VERSION,
-            developer_name="Mahdi Bashirpour",
+            developer_name="Mehdi Bashirpour",
             website=REPO_URL,
             issue_url=ISSUES_URL,
             license_type=Gtk.License.MIT_X11,

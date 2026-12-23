@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_ID="io.github.mahdibashirpour.GDriveManager"
-REPO_TARBALL="https://github.com/mahdibashirpour/gdrive-manager/archive/refs/heads/main.tar.gz"
+APP_ID="io.github.mehdibashirpour.GDriveManager"
+REPO_TARBALL="https://github.com/mehdibashirpour/gdrive-manager/archive/refs/heads/main.tar.gz"
 INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gdrive-manager"
 BIN_DIR="$HOME/.local/bin"
 APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
@@ -79,8 +79,12 @@ sed \
   -e "s|@ICON_NAME@|${APP_ID}|g" \
   "$SRC_DIR/gdrive-manager.desktop.in" > "$APPS_DIR/${APP_ID}.desktop"
 
-# Clean up legacy desktop entry if present
-rm -f "$APPS_DIR/gdrive-manager.desktop"
+# Clean up legacy desktop entries and icons if present
+rm -f "$APPS_DIR/gdrive-manager.desktop" "$APPS_DIR/io.github.mahdibashirpour.GDriveManager.desktop"
+rm -f "$HICOLOR_DIR/scalable/apps/io.github.mahdibashirpour.GDriveManager.svg"
+for size in 48 64 128 256; do
+  rm -f "$HICOLOR_DIR/${size}x${size}/apps/io.github.mahdibashirpour.GDriveManager.png"
+done
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true

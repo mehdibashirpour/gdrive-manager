@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_ID="io.github.mahdibashirpour.GDriveManager"
+APP_ID="io.github.mehdibashirpour.GDriveManager"
 INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gdrive-manager"
 BIN_PATH="$HOME/.local/bin/gdrive-manager"
 APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"

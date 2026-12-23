@@ -1,6 +1,9 @@
 __pycache__/
 *.py[cod]
 *$py.class
+dist/
+_site/
+*.deb
 .venv/
 venv/
 .env

@@ -5,8 +5,8 @@
 <h1 align="center">Google Drive Manager</h1>
 
 <p align="center">
-  <a href="https://github.com/mahdibashirpour/gdrive-manager/releases/latest"><img src="https://img.shields.io/github/v/release/mahdibashirpour/gdrive-manager?color=2ec27e&label=Release" alt="Latest Release"/></a>
-  <a href="https://github.com/mahdibashirpour/gdrive-manager/actions/workflows/ci.yml"><img src="https://github.com/mahdibashirpour/gdrive-manager/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <a href="https://github.com/mehdibashirpour/gdrive-manager/releases/latest"><img src="https://img.shields.io/github/v/release/mehdibashirpour/gdrive-manager?color=2ec27e&label=Release" alt="Latest Release"/></a>
+  <a href="https://github.com/mehdibashirpour/gdrive-manager/actions/workflows/ci.yml"><img src="https://github.com/mehdibashirpour/gdrive-manager/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"/></a>
 </p>
 
@@ -36,20 +36,28 @@ Starting with **GNOME 50 / Ubuntu 26.04 LTS**, native Google Drive integration i
 
 ---
 
-## Quick Install (Ubuntu 24.04 / 26.04 & GNOME)
+## Quick Install (Ubuntu 24.04 / 26.04 & Debian)
 
-Install with a single command (no `sudo` needed on standard Ubuntu Desktop):
+### Option A: APT Repository (Recommended — automatic updates via `apt upgrade`)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mahdibashirpour/gdrive-manager/main/install.sh | bash
+curl -fsSL https://mehdibashirpour.github.io/gdrive-manager/gdrive-manager.gpg | sudo tee /usr/share/keyrings/gdrive-manager.gpg > /dev/null
+echo "deb [signed-by=/usr/share/keyrings/gdrive-manager.gpg] https://mehdibashirpour.github.io/gdrive-manager stable main" | sudo tee /etc/apt/sources.list.d/gdrive-manager.list > /dev/null
+sudo apt update
+sudo apt install gdrive-manager
 ```
 
-Or clone and install locally:
+### Option B: Download `.deb` directly
+
+Download `gdrive-manager_*_all.deb` from [GitHub Releases](https://github.com/mehdibashirpour/gdrive-manager/releases/latest) and run:
+```bash
+sudo apt install ./gdrive-manager_*_all.deb
+```
+
+### Option C: User-level install (no `sudo` required)
 
 ```bash
-git clone https://github.com/mahdibashirpour/gdrive-manager.git
-cd gdrive-manager
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/mehdibashirpour/gdrive-manager/main/install.sh | bash
 ```
 
 Then open **Google Drive Manager** from Ubuntu's **Applications** menu (or run `gdrive-manager` from a terminal).
@@ -98,8 +106,14 @@ python3 -m unittest discover -s . -v
 
 ## Uninstall
 
+If installed via APT / `.deb`:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mahdibashirpour/gdrive-manager/main/uninstall.sh | bash
+sudo apt remove gdrive-manager
+```
+
+If installed via `install.sh`:
+```bash
+curl -fsSL https://raw.githubusercontent.com/mehdibashirpour/gdrive-manager/main/uninstall.sh | bash
 ```
 *(Your `rclone.conf` remotes and Google Drive files remain untouched.)*
 
