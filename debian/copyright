@@ -1,10 +1,10 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: gdrive-manager
-Upstream-Contact: Mehdi Bashirpour <mehdibashirpour@users.noreply.github.com>
+Upstream-Contact: Mehdi Bashirpour <bashirpourmehdi4@gmail.com>
 Source: https://github.com/mehdibashirpour/gdrive-manager
 
 Files: *
-Copyright: 2026 Mehdi Bashirpour <mehdibashirpour@users.noreply.github.com>
+Copyright: 2026 Mehdi Bashirpour <bashirpourmehdi4@gmail.com>
 License: Expat
 
 License: Expat

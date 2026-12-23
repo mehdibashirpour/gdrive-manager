@@ -1,7 +1,7 @@
 Source: gdrive-manager
 Section: utils
 Priority: optional
-Maintainer: Mehdi Bashirpour <mehdibashirpour@users.noreply.github.com>
+Maintainer: Mehdi Bashirpour <bashirpourmehdi4@gmail.com>
 Build-Depends:
  debhelper-compat (= 13),
  dh-python,
